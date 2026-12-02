@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANTERAJA METG — Cetak Resi Label Custom</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    :root {
+      --anteraja-pink: #E5195F;
+      --anteraja-pink-dark: #C2104E;
+      --anteraja-purple: #5B2182;
+      --anteraja-purple-dark: #3E125C;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Label preview canvas */
+    .preview-stage {
+      background-image:
+        radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    #printable-label {
+      background: #ffffff;
+      color: #000000;
+      box-sizing: border-box;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: width 0.2s ease, height 0.2s ease, transform 0.2s ease;
+    }
+
+    #printable-label.mode-thermal {
+      filter: grayscale(100%) contrast(125%);
+    }
+
+    #printable-label.mode-thermal .label-brand-bar {
+      background: #000000 !important;
+      color: #ffffff !important;
+    }
+
+    #printable-label.mode-thermal .label-service-badge {
+      background: #ffffff !important;
+      color: #000000 !important;
+      border: 1.5px solid #000000 !important;
+    }
+
+    #printable-label.mode-thermal .label-cod-badge {
+      background: #000000 !important;
+      color: #ffffff !important;
+    }
+
+    /* Scanner viewport styling */
+    #camera-reader video,
+    #bt-camera-reader video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      border-radius: 0.75rem;
+    }
+
+    /* Scan laser animation */
+    @keyframes scanline {
+      0% { top: 12%; }
+      50% { top: 82%; }
+      100% { top: 12%; }
+    }
+    .scan-laser {
+      animation: scanline 2.2s ease-in-out infinite;
+    }
+
+    /* Print rules */
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-wrapper {
+        display: block !important;
+        position: static !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+      }
+      #preview-zoom-container {
+        transform: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #printable-label {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        page-break-after: avoid;
+        break-inside: avoid;
+      }
+    }
+  </style>
+  <style id="dynamic-print-style">
+    @page {
+      size: 100mm 150mm;
+      margin: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- HEADER ANTERAJA -->
+  <header class="no-print sticky top-0 z-30 bg-gradient-to-r from-[#5B2182] via-[#8E1D6D] to-[#E5195F] text-white shadow-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Anteraja Custom Emblem SVG -->
+        <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shrink-0 shadow-sm">
+          <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M5 23L13.8 7.5C14.8 5.8 17.2 5.8 18.2 7.5L27 23C27.9 24.6 26.8 26.5 25 26.5H19.5L16 20.2L12.5 26.5H7C5.2 26.5 4.1 24.6 5 23Z" fill="#FFFFFF"/>
+            <circle cx="16" cy="14.5" r="2.6" fill="#E5195F"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none">ANTERAJA METG</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white border border-white/20">
+              Cetak Resi Label
+            </span>
+          </div>
+          <p class="text-xs text-pink-100/90 mt-0.5 truncate">Generator &amp; Cetak Label Pengiriman Ukuran Custom</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="#panel-bluetooth" id="header-bt-indicator"
+          class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold bg-white/15 hover:bg-white/25 border border-white/20 transition">
+          <i data-lucide="bluetooth" class="w-4 h-4"></i>
+          <span id="header-bt-text" class="hidden md:inline">BT Terputus</span>
+        </a>
+        <button id="btn-history-toggle" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white/15 hover:bg-white/25 border border-white/20 transition cursor-pointer">
+          <i data-lucide="history" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Riwayat</span>
+          <span id="history-badge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold bg-white text-[#E5195F]">0</span>
+        </button>
+        <button id="btn-header-print" type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-[#5B2182] hover:bg-pink-50 shadow-sm transition cursor-pointer">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Cetak</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- PANEL 1: PENGATURAN UKURAN CUSTOM -->
+    <section class="no-print bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-pink-50 text-[#E5195F] flex items-center justify-center">
+            <i data-lucide="ruler" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">Ukuran Label Custom</h2>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" id="size-presets">
+          <button type="button" data-w="100" data-h="150" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#E5195F] bg-pink-50 text-[#E5195F] transition cursor-pointer">100×150 mm (A6)</button>
+          <button type="button" data-w="100" data-h="100" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer">100×100 mm</button>
+          <button type="button" data-w="80" data-h="100" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer">80×100 mm</button>
+          <button type="button" data-w="75" data-h="100" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer">75×100 mm</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+        <div>
+          <label for="input-width" class="block text-xs font-semibold text-slate-600 mb-1">Lebar</label>
+          <input id="input-width" type="number" min="40" max="210" step="1" value="100"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]" />
+        </div>
+        <div>
+          <label for="input-height" class="block text-xs font-semibold text-slate-600 mb-1">Tinggi</label>
+          <input id="input-height" type="number" min="40" max="297" step="1" value="150"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]" />
+        </div>
+        <div>
+          <label for="select-unit" class="block text-xs font-semibold text-slate-600 mb-1">Satuan</label>
+          <select id="select-unit"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]">
+            <option value="mm" selected>Milimeter (mm)</option>
+            <option value="cm">Sentimeter (cm)</option>
+          </select>
+        </div>
+        <div>
+          <label for="select-color-mode" class="block text-xs font-semibold text-slate-600 mb-1">Mode Cetak</label>
+          <select id="select-color-mode"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]">
+            <option value="color" selected>Berwarna (Anteraja)</option>
+            <option value="thermal">Thermal Hitam-Putih</option>
+          </select>
+        </div>
+        <button id="btn-swap-dim" type="button"
+          class="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs sm:text-sm font-semibold text-slate-700 transition cursor-pointer"
+          title="Tukar Lebar &amp; Tinggi">
+          <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+          <span>Tukar P/L</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- PANEL 1B: PENGHUBUNG PRINTER BLUETOOTH (MANUAL & SCAN KAMERA) -->
+    <section id="panel-bluetooth" class="no-print bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i data-lucide="bluetooth" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-800 leading-tight">Penghubung Printer Bluetooth</h2>
+            <p class="text-[11px] text-slate-500">Hubungkan printer thermal Bluetooth secara manual atau scan QR/barcode perangkat</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="bt-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+            <span id="bt-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="bt-status-label">Belum Terhubung</span>
+          </span>
+          <button id="btn-bt-disconnect" type="button"
+            class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 transition cursor-pointer">
+            <i data-lucide="unplug" class="w-3.5 h-3.5"></i>
+            <span>Putuskan</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        <!-- Cara 1: Hubungkan Manual -->
+        <div class="md:col-span-7 space-y-3 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-blue-700">1. Koneksi Manual</span>
+            <select id="select-bt-protocol" class="text-[11px] font-semibold bg-white border border-slate-300 rounded-lg px-2 py-1 text-slate-700">
+              <option value="TSPL" selected>Protokol TSPL (Label Thermal)</option>
+              <option value="ESCPOS">Protokol ESC/POS (Struk/58-80mm)</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="input-bt-name" class="block text-xs font-semibold text-slate-600 mb-1">Nama Printer / Prefix</label>
+              <input id="input-bt-name" type="text" placeholder="Contoh: RPP02N, XP-365B, MTP"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            </div>
+            <div>
+              <label for="input-bt-mac" class="block text-xs font-semibold text-slate-600 mb-1">Alamat MAC / ID Perangkat</label>
+              <input id="input-bt-mac" type="text" placeholder="Contoh: DC:0D:30:12:34:56"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono-code text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-bt-connect-manual" type="button"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              <i data-lucide="bluetooth-searching" class="w-4 h-4"></i>
+              <span>Hubungkan Manual</span>
+            </button>
+            <button id="btn-bt-browse-all" type="button"
+              class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 text-xs font-bold transition cursor-pointer">
+              <i data-lucide="radar" class="w-3.5 h-3.5"></i>
+              <span>Cari Perangkat</span>
+            </button>
+            <button id="btn-bt-test-print" type="button"
+              class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Tes Cetak</span>
+            </button>
+          </div>
+
+          <p id="bt-feedback" class="hidden text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200"></p>
+        </div>
+
+        <!-- Cara 2: Hubungkan via Scan Kamera -->
+        <div class="md:col-span-5 rounded-xl border border-blue-200/80 bg-gradient-to-b from-blue-50/60 to-indigo-50/40 p-3.5 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="qr-code" class="w-4 h-4 text-blue-700"></i>
+              <span class="text-xs font-bold text-blue-800">2. Scan Kamera Printer</span>
+            </div>
+            <span id="bt-scan-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">Siap</span>
+          </div>
+
+          <div class="relative w-full h-32 rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center border border-slate-800">
+            <div id="bt-camera-reader" class="w-full h-full"></div>
+            <div id="bt-camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center px-4 text-slate-300 bg-slate-900/95">
+              <i data-lucide="scan-line" class="w-7 h-7 text-blue-400 mb-1"></i>
+              <p class="text-xs font-medium text-white">Scan QR / Barcode di bodi printer</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Otomatis isi nama/MAC &amp; hubungkan Bluetooth</p>
+            </div>
+            <div id="bt-camera-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div class="w-4/5 h-16 border-2 border-blue-400/80 rounded-lg relative overflow-hidden">
+                <div class="scan-laser absolute left-0 right-0 h-0.5 bg-blue-400 shadow-[0_0_8px_#60a5fa]"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-bt-scan-start" type="button"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span>Scan Printer</span>
+            </button>
+            <button id="btn-bt-scan-stop" type="button"
+              class="hidden flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+              <i data-lucide="camera-off" class="w-3.5 h-3.5"></i>
+              <span>Tutup</span>
+            </button>
+            <label for="input-bt-scan-file"
+              class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
+              title="Scan QR/barcode printer dari foto">
+              <i data-lucide="image-up" class="w-3.5 h-3.5"></i>
+              <span>Foto</span>
+              <input id="input-bt-scan-file" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="btn-bt-scan-sim" type="button"
+              class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 text-xs font-semibold transition cursor-pointer"
+              title="Simulasi scan QR printer Bluetooth">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              <span>Tes</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: KOLOM RESI LABEL + SCANNER KAMERA DI SAMPINGNYA -->
+    <section class="no-print bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+      <div class="flex items-center gap-2 mb-3.5">
+        <span class="w-7 h-7 rounded-lg bg-purple-50 text-[#5B2182] flex items-center justify-center">
+          <i data-lucide="barcode" class="w-4 h-4"></i>
+        </span>
+        <h2 class="text-sm sm:text-base font-bold text-slate-800">Nomor Resi &amp; Scanner Kamera</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+        <!-- Kolom Resi Label & Barcode Preview Mini -->
+        <div class="md:col-span-7 space-y-3">
+          <div>
+            <label for="input-resi" class="block text-xs font-semibold text-slate-600 mb-1">
+              Nomor Resi / AWB Anteraja
+            </label>
+            <div class="flex gap-2">
+              <input id="input-resi" type="text" value="10008492710492" maxlength="32"
+                placeholder="Ketik atau scan nomor resi..."
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono-code text-base font-bold tracking-wider text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]" />
+              <button id="btn-gen-resi" type="button"
+                class="px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition shrink-0 cursor-pointer"
+                title="Buat nomor resi contoh acak">
+                <i data-lucide="shuffle" class="w-4 h-4"></i>
+              </button>
+              <button id="btn-clear-resi" type="button"
+                class="px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-xs font-semibold text-slate-700 transition shrink-0 cursor-pointer"
+                title="Kosongkan resi">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mini Barcode Display -->
+          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3 flex flex-col items-center justify-center">
+            <div class="w-full flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+              <span class="font-semibold">Barcode Aktif (Code 128)</span>
+              <select id="select-barcode-format" class="text-[11px] font-semibold bg-white border border-slate-200 rounded-md px-1.5 py-0.5 text-slate-700">
+                <option value="CODE128" selected>CODE 128</option>
+                <option value="CODE39">CODE 39</option>
+              </select>
+            </div>
+            <div id="mini-barcode-wrap" class="w-full flex justify-center bg-white rounded-lg p-2 border border-slate-200 overflow-hidden">
+              <svg id="mini-barcode-svg" class="max-w-full h-14"></svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Di Sampingnya: Scanner Camera untuk Isi Kolom Resi -->
+        <div class="md:col-span-5 rounded-xl border border-purple-200/80 bg-gradient-to-b from-purple-50/60 to-pink-50/40 p-3.5 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <i data-lucide="camera" class="w-4 h-4 text-[#5B2182]"></i>
+              <span class="text-xs font-bold text-[#5B2182]">Scanner Kamera Barcode</span>
+            </div>
+            <span id="scanner-status-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600">
+              Siap
+            </span>
+          </div>
+
+          <!-- Area Kamera -->
+          <div id="scanner-viewport-box" class="relative w-full h-36 rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center border border-slate-800">
+            <div id="camera-reader" class="w-full h-full"></div>
+            <!-- Placeholder sebelum kamera aktif -->
+            <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center px-4 text-slate-300 bg-slate-900/95">
+              <i data-lucide="scan-barcode" class="w-8 h-8 text-pink-400 mb-1.5"></i>
+              <p class="text-xs font-medium text-white">Arahkan kamera ke barcode resi</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Hasil scan otomatis mengisi kolom resi</p>
+            </div>
+            <!-- Overlay frame laser saat aktif -->
+            <div id="camera-overlay" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div class="w-4/5 h-16 border-2 border-pink-400/80 rounded-lg relative overflow-hidden">
+                <div class="scan-laser absolute left-0 right-0 h-0.5 bg-[#E5195F] shadow-[0_0_8px_#E5195F]"></div>
+              </div>
+            </div>
+          </div>
+
+          <p id="scanner-feedback" class="hidden text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200"></p>
+
+          <!-- Tombol Kontrol Scanner -->
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-start-scan" type="button"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#E5195F] hover:bg-[#C2104E] text-white text-xs font-bold shadow-sm transition cursor-pointer">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span>Mulai Scan</span>
+            </button>
+            <button id="btn-stop-scan" type="button"
+              class="hidden flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold transition cursor-pointer">
+              <i data-lucide="camera-off" class="w-3.5 h-3.5"></i>
+              <span>Tutup Kamera</span>
+            </button>
+            <label for="input-scan-file"
+              class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer"
+              title="Scan barcode dari foto/gambar">
+              <i data-lucide="image-up" class="w-3.5 h-3.5"></i>
+              <span>Foto</span>
+              <input id="input-scan-file" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="btn-sim-scan" type="button"
+              class="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-purple-200 bg-white hover:bg-purple-50 text-[#5B2182] text-xs font-semibold transition cursor-pointer"
+              title="Simulasi hasil scan barcode">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+              <span>Tes</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: KOLOM INPUT ALAMAT MANUAL & DETAIL PAKET -->
+    <section class="no-print bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-pink-50 text-[#E5195F] flex items-center justify-center">
+            <i data-lucide="map-pin" class="w-4 h-4"></i>
+          </span>
+          <h2 class="text-sm sm:text-base font-bold text-slate-800">Input Alamat Manual &amp; Detail Pengiriman</h2>
+        </div>
+        <button id="btn-reset-form" type="button"
+          class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-[#E5195F] transition cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Reset Contoh</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Penerima -->
+        <div class="space-y-3 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#E5195F]">Data Penerima (Tujuan)</h3>
+            <span class="text-[11px] text-slate-400">Wajib diisi</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="input-recipient-name" class="block text-xs font-semibold text-slate-600 mb-1">Nama Penerima</label>
+              <input id="input-recipient-name" type="text" value="Budi Santoso"
+                placeholder="Nama lengkap penerima"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]" />
+            </div>
+            <div>
+              <label for="input-recipient-phone" class="block text-xs font-semibold text-slate-600 mb-1">No. Telepon / WA</label>
+              <input id="input-recipient-phone" type="text" value="0812-3456-7890"
+                placeholder="08xx-xxxx-xxxx"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]" />
+            </div>
+          </div>
+          <div>
+            <label for="input-recipient-address" class="block text-xs font-semibold text-slate-600 mb-1">Alamat Lengkap Manual</label>
+            <textarea id="input-recipient-address" rows="3"
+              placeholder="Jalan, nomor rumah, RT/RW, kelurahan, patokan..."
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F] resize-none">Jl. Merdeka Barat No. 45, RT 03/RW 05, Kel. Gambir, Kec. Gambir (Dekat Taman Kota)</textarea>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="input-recipient-city" class="block text-xs font-semibold text-slate-600 mb-1">Kota / Kabupaten</label>
+              <input id="input-recipient-city" type="text" value="Jakarta Pusat, DKI Jakarta"
+                placeholder="Kota, Provinsi"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]" />
+            </div>
+            <div>
+              <label for="input-recipient-zip" class="block text-xs font-semibold text-slate-600 mb-1">Kode Pos / Routing</label>
+              <input id="input-recipient-zip" type="text" value="10110"
+                placeholder="Kode Pos"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-mono-code font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#E5195F]/30 focus:border-[#E5195F]" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Pengirim & Detail Paket -->
+        <div class="space-y-3 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#5B2182]">Pengirim &amp; Layanan Paket</h3>
+            <span class="text-[11px] text-slate-400">Opsional</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="input-sender-name" class="block text-xs font-semibold text-slate-600 mb-1">Nama Pengirim / Toko</label>
+              <input id="input-sender-name" type="text" value="Nusantara Tech Store"
+                placeholder="Nama toko / pengirim"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B2182]/30 focus:border-[#5B2182]" />
+            </div>
+            <div>
+              <label for="input-sender-phone" class="block text-xs font-semibold text-slate-600 mb-1">No. HP Pengirim</label>
+              <input id="input-sender-phone" type="text" value="0857-9988-1122"
+                placeholder="08xx-xxxx-xxxx"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B2182]/30 focus:border-[#5B2182]" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2.5">
+            <div>
+              <label for="select-service" class="block text-xs font-semibold text-slate-600 mb-1">Layanan</label>
+              <select id="select-service"
+                class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B2182]/30 focus:border-[#5B2182]">
+                <option value="REGULER" selected>REGULER</option>
+                <option value="SAMEDAYS">SAMEDAYS</option>
+              </select>
+            </div>
+            <div>
+              <label for="input-weight" class="block text-xs font-semibold text-slate-600 mb-1">Berat (gr)</label>
+              <input id="input-weight" type="number" min="1" value="500"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B2182]/30 focus:border-[#5B2182]" />
+            </div>
+            <div>
+              <label for="select-cod" class="block text-xs font-semibold text-slate-600 mb-1">Pembayaran</label>
+              <select id="select-cod"
+                class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B2182]/30 focus:border-[#5B2182]">
+                <option value="NON-COD" selected>NON-COD</option>
+                <option value="COD">COD</option>
+              </select>
+            </div>
+          </div>
+          <div id="cod-amount-row" class="hidden">
+            <label for="input-cod-amount" class="block text-xs font-semibold text-slate-600 mb-1">Nominal Tagihan COD (Rp)</label>
+            <input id="input-cod-amount" type="number" min="0" step="500" value="150000"
+              class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/40 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/40" />
+          </div>
+          <div>
+            <label for="input-notes" class="block text-xs font-semibold text-slate-600 mb-1">Isi Paket / Catatan Kurir</label>
+            <input id="input-notes" type="text" value="Aksesoris Elektronik (Jangan Dibanting)"
+              placeholder="Contoh: Baju 2 pcs, Fragile"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B2182]/30 focus:border-[#5B2182]" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: PRATINJAU CETAK (DI BAWAH FORM INPUT) -->
+    <section id="print-wrapper" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <!-- Toolbar Pratinjau -->
+      <div class="no-print px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </span>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-slate-800 leading-tight">Pratinjau Cetak Resi</h2>
+            <p id="preview-dim-text" class="text-[11px] font-semibold text-slate-500">Ukuran cetak: 100 mm × 150 mm</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Zoom Control -->
+          <div class="inline-flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+            <button id="btn-zoom-out" type="button" class="p-0.5 text-slate-500 hover:text-slate-900 cursor-pointer" title="Perkecil">
+              <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="zoom-label" class="text-xs font-bold text-slate-700 w-10 text-center">100%</span>
+            <button id="btn-zoom-in" type="button" class="p-0.5 text-slate-500 hover:text-slate-900 cursor-pointer" title="Perbesar">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <button id="btn-save-history" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer">
+            <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+            <span>Simpan</span>
+          </button>
+
+          <button id="btn-download-png" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-xs font-bold text-[#5B2182] transition cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>PNG</span>
+          </button>
+
+          <button id="btn-print-bt" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+            <i data-lucide="bluetooth" class="w-4 h-4"></i>
+            <span>Cetak BT</span>
+          </button>
+
+          <button id="btn-print-main" type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E5195F] hover:bg-[#C2104E] text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Cetak Resi</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Area Kanvas Pratinjau -->
+      <div class="preview-stage p-5 sm:p-8 flex justify-center items-start overflow-x-auto min-h-[340px]">
+        <div id="preview-zoom-container" class="origin-top transition-transform duration-150">
+          <!-- ELEMEN LABEL YANG DICETAK -->
+          <article id="printable-label" class="border-2 border-slate-900 shadow-xl rounded-sm" style="width: 100mm; height: 150mm;">
+            <!-- Header Label Anteraja -->
+            <div class="label-brand-bar bg-gradient-to-r from-[#5B2182] to-[#E5195F] text-white px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-1.5">
+                <svg width="18" height="18" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <path d="M5 23L13.8 7.5C14.8 5.8 17.2 5.8 18.2 7.5L27 23C27.9 24.6 26.8 26.5 25 26.5H19.5L16 20.2L12.5 26.5H7C5.2 26.5 4.1 24.6 5 23Z" fill="#FFFFFF"/>
+                  <circle cx="16" cy="14.5" r="2.6" fill="#E5195F"/>
+                </svg>
+                <span class="font-extrabold tracking-tight text-sm leading-none">ANTERAJA METG</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span id="lbl-service" class="label-service-badge px-2 py-0.5 rounded bg-white text-[#5B2182] text-[10px] font-extrabold tracking-wide">REGULER</span>
+              </div>
+            </div>
+
+            <!-- Bagian Barcode & Resi -->
+            <div class="px-3 py-2 border-b-2 border-slate-900 flex flex-col items-center justify-center bg-white shrink-0">
+              <div class="w-full flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <span>No. Resi / AWB</span>
+                <span id="lbl-date"></span>
+              </div>
+              <div class="w-full flex justify-center overflow-hidden">
+                <svg id="label-barcode-svg" class="max-w-full"></svg>
+              </div>
+              <div id="lbl-resi-text" class="font-mono-code font-extrabold text-sm tracking-widest text-slate-900 mt-0.5">10008492710492</div>
+            </div>
+
+            <!-- Bagian Penerima (Fleksibel) -->
+            <div class="px-3 py-2.5 flex-1 flex flex-col justify-between gap-2 min-h-0 overflow-hidden bg-white">
+              <div class="min-h-0">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-900 text-white">Penerima</span>
+                  <span id="lbl-zip-badge" class="font-mono-code text-xs font-extrabold border border-slate-900 px-1.5 py-0.5 rounded">10110</span>
+                </div>
+                <p id="lbl-recipient-name" class="font-extrabold text-sm text-slate-950 leading-snug break-words">Budi Santoso</p>
+                <p id="lbl-recipient-phone" class="font-mono-code text-[11px] font-bold text-slate-800 mb-1">0812-3456-7890</p>
+                <p id="lbl-recipient-address" class="text-[11px] text-slate-900 leading-snug break-words">Jl. Merdeka Barat No. 45, RT 03/RW 05, Kel. Gambir, Kec. Gambir (Dekat Taman Kota)</p>
+                <p id="lbl-recipient-city" class="text-[11px] font-bold text-slate-950 mt-1 break-words">Jakarta Pusat, DKI Jakarta</p>
+              </div>
+
+              <!-- Info Pengirim -->
+              <div class="pt-1.5 border-t border-dashed border-slate-400">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-600 shrink-0">Pengirim:</span>
+                  <span id="lbl-sender-info" class="text-[10px] font-bold text-slate-900 text-right truncate">Nusantara Tech Store (0857-9988-1122)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Footer Paket (Berat, COD, Catatan) -->
+            <div class="border-t-2 border-slate-900 px-3 py-2 bg-slate-50 shrink-0 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-[10px] font-bold text-slate-800">
+                  Berat: <span id="lbl-weight" class="font-extrabold text-slate-950">500 gr</span>
+                </div>
+                <div id="lbl-cod-badge" class="label-cod-badge px-2 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-900">
+                  NON-COD
+                </div>
+              </div>
+              <p id="lbl-notes" class="text-[10px] text-slate-700 leading-tight truncate">
+                Catatan: Aksesoris Elektronik (Jangan Dibanting)
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DRAWER RIWAYAT RESI -->
+  <div id="history-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex justify-end">
+    <div class="w-full max-w-md bg-white h-full shadow-2xl flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="history" class="w-4 h-4 text-[#E5195F]"></i>
+          <h3 class="text-sm font-bold text-slate-800">Riwayat Resi Tersimpan</h3>
+        </div>
+        <button id="btn-close-history" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="history-list" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+      <div class="p-4 border-t border-slate-200 flex justify-between items-center">
+        <span class="text-xs text-slate-500">Klik item untuk memuat ulang</span>
+        <button id="btn-clear-history" type="button" class="text-xs font-semibold text-red-600 hover:underline cursor-pointer">Hapus Semua</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-box" class="no-print fixed bottom-5 right-5 z-50 pointer-events-none flex flex-col gap-2"></div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // 1. STATE & CONSTANTS
+      // ============================================================
+      const STORAGE_KEY = 'anteraja_label_history_v1';
+
+      const state = {
+        width: 100,
+        height: 150,
+        unit: 'mm',
+        colorMode: 'color',
+        barcodeFormat: 'CODE128',
+        zoom: 100,
+        resi: '10008492710492',
+        recipientName: 'Budi Santoso',
+        recipientPhone: '0812-3456-7890',
+        recipientAddress: 'Jl. Merdeka Barat No. 45, RT 03/RW 05, Kel. Gambir, Kec. Gambir (Dekat Taman Kota)',
+        recipientCity: 'Jakarta Pusat, DKI Jakarta',
+        recipientZip: '10110',
+        senderName: 'Nusantara Tech Store',
+        senderPhone: '0857-9988-1122',
+        service: 'REGULER',
+        weight: '500',
+        codType: 'NON-COD',
+        codAmount: '150000',
+        notes: 'Aksesoris Elektronik (Jangan Dibanting)',
+        history: [],
+        scannerActive: false,
+        btScannerActive: false,
+        btConnected: false,
+        btDeviceName: '',
+        btMac: '',
+        btProtocol: 'TSPL'
+      };
+
+      let html5QrInstance = null;
+      let btQrInstance = null;
+      let btDevice = null;
+      let btCharacteristic = null;
+
+      // ============================================================
+      // 2. DOM REFERENCES
+      // ============================================================
+      const el = {
+        inputWidth: document.getElementById('input-width'),
+        inputHeight: document.getElementById('input-height'),
+        selectUnit: document.getElementById('select-unit'),
+        selectColorMode: document.getElementById('select-color-mode'),
+        btnSwapDim: document.getElementById('btn-swap-dim'),
+        presetBtns: document.querySelectorAll('.preset-btn'),
+
+        inputResi: document.getElementById('input-resi'),
+        btnGenResi: document.getElementById('btn-gen-resi'),
+        btnClearResi: document.getElementById('btn-clear-resi'),
+        selectBarcodeFormat: document.getElementById('select-barcode-format'),
+        miniBarcodeSvg: document.getElementById('mini-barcode-svg'),
+
+        btnStartScan: document.getElementById('btn-start-scan'),
+        btnStopScan: document.getElementById('btn-stop-scan'),
+        inputScanFile: document.getElementById('input-scan-file'),
+        btnSimScan: document.getElementById('btn-sim-scan'),
+        cameraPlaceholder: document.getElementById('camera-placeholder'),
+        cameraOverlay: document.getElementById('camera-overlay'),
+        scannerStatusPill: document.getElementById('scanner-status-pill'),
+        scannerFeedback: document.getElementById('scanner-feedback'),
+
+        inputRecipientName: document.getElementById('input-recipient-name'),
+        inputRecipientPhone: document.getElementById('input-recipient-phone'),
+        inputRecipientAddress: document.getElementById('input-recipient-address'),
+        inputRecipientCity: document.getElementById('input-recipient-city'),
+        inputRecipientZip: document.getElementById('input-recipient-zip'),
+        inputSenderName: document.getElementById('input-sender-name'),
+        inputSenderPhone: document.getElementById('input-sender-phone'),
+        selectService: document.getElementById('select-service'),
+        inputWeight: document.getElementById('input-weight'),
+        selectCod: document.getElementById('select-cod'),
+        codAmountRow: document.getElementById('cod-amount-row'),
+        inputCodAmount: document.getElementById('input-cod-amount'),
+        inputNotes: document.getElementById('input-notes'),
+        btnResetForm: document.getElementById('btn-reset-form'),
+
+        previewDimText: document.getElementById('preview-dim-text'),
+        previewZoomContainer: document.getElementById('preview-zoom-container'),
+        zoomLabel: document.getElementById('zoom-label'),
+        btnZoomIn: document.getElementById('btn-zoom-in'),
+        btnZoomOut: document.getElementById('btn-zoom-out'),
+        printableLabel: document.getElementById('printable-label'),
+        dynamicPrintStyle: document.getElementById('dynamic-print-style'),
+
+        lblService: document.getElementById('lbl-service'),
+        lblDate: document.getElementById('lbl-date'),
+        labelBarcodeSvg: document.getElementById('label-barcode-svg'),
+        lblResiText: document.getElementById('lbl-resi-text'),
+        lblZipBadge: document.getElementById('lbl-zip-badge'),
+        lblRecipientName: document.getElementById('lbl-recipient-name'),
+        lblRecipientPhone: document.getElementById('lbl-recipient-phone'),
+        lblRecipientAddress: document.getElementById('lbl-recipient-address'),
+        lblRecipientCity: document.getElementById('lbl-recipient-city'),
+        lblSenderInfo: document.getElementById('lbl-sender-info'),
+        lblWeight: document.getElementById('lbl-weight'),
+        lblCodBadge: document.getElementById('lbl-cod-badge'),
+        lblNotes: document.getElementById('lbl-notes'),
+
+        headerBtText: document.getElementById('header-bt-text'),
+        btStatusBadge: document.getElementById('bt-status-badge'),
+        btStatusDot: document.getElementById('bt-status-dot'),
+        btStatusLabel: document.getElementById('bt-status-label'),
+        btnBtDisconnect: document.getElementById('btn-bt-disconnect'),
+        selectBtProtocol: document.getElementById('select-bt-protocol'),
+        inputBtName: document.getElementById('input-bt-name'),
+        inputBtMac: document.getElementById('input-bt-mac'),
+        btnBtConnectManual: document.getElementById('btn-bt-connect-manual'),
+        btnBtBrowseAll: document.getElementById('btn-bt-browse-all'),
+        btnBtTestPrint: document.getElementById('btn-bt-test-print'),
+        btFeedback: document.getElementById('bt-feedback'),
+        btScanPill: document.getElementById('bt-scan-pill'),
+        btCameraPlaceholder: document.getElementById('bt-camera-placeholder'),
+        btCameraOverlay: document.getElementById('bt-camera-overlay'),
+        btnBtScanStart: document.getElementById('btn-bt-scan-start'),
+        btnBtScanStop: document.getElementById('btn-bt-scan-stop'),
+        inputBtScanFile: document.getElementById('input-bt-scan-file'),
+        btnBtScanSim: document.getElementById('btn-bt-scan-sim'),
+        btnPrintBt: document.getElementById('btn-print-bt'),
+
+        btnHeaderPrint: document.getElementById('btn-header-print'),
+        btnPrintMain: document.getElementById('btn-print-main'),
+        btnDownloadPng: document.getElementById('btn-download-png'),
+        btnSaveHistory: document.getElementById('btn-save-history'),
+        btnHistoryToggle: document.getElementById('btn-history-toggle'),
+        historyBadge: document.getElementById('history-badge'),
+        historyModal: document.getElementById('history-modal'),
+        btnCloseHistory: document.getElementById('btn-close-history'),
+        btnClearHistory: document.getElementById('btn-clear-history'),
+        historyList: document.getElementById('history-list'),
+        toastBox: document.getElementById('toast-box')
+      };
+
+      // ============================================================
+      // 3. UTILITIES & FALLBACK CODE128B BARCODE RENDERER
+      // ============================================================
+      function showToast(message, type = 'info') {
+        const colors = {
+          success: 'bg-emerald-600 text-white',
+          error: 'bg-red-600 text-white',
+          info: 'bg-slate-900 text-white'
+        };
+        const item = document.createElement('div');
+        item.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-200 ${colors[type] || colors.info}`;
+        item.textContent = message;
+        el.toastBox.appendChild(item);
+        setTimeout(() => {
+          item.style.opacity = '0';
+          item.style.transform = 'translateY(6px)';
+          setTimeout(() => item.remove(), 220);
+        }, 2600);
+      }
+
+      function playBeep() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(1180, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.13);
+        } catch (_) {}
+      }
+
+      function formatRupiah(num) {
+        const n = Number(num) || 0;
+        return 'Rp ' + n.toLocaleString('id-ID');
+      }
+
+      function getMmDimensions() {
+        const factor = state.unit === 'cm' ? 10 : 1;
+        const wMm = Math.max(40, Math.min(210, (parseFloat(state.width) || 100) * factor));
+        const hMm = Math.max(40, Math.min(297, (parseFloat(state.height) || 150) * factor));
+        return { wMm, hMm };
+      }
+
+      // Pure-JS Code 128B fallback if CDN JsBarcode isn't loaded
+      const CODE128_PATTERNS = [
+        '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213',
+        '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+        '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211',
+        '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+        '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331',
+        '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+        '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214',
+        '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+        '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141',
+        '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+        '114131','311141','411131','211412','211214','211232','2331112'
+      ];
+
+      function renderFallbackBarcode(svgEl, text, heightPx) {
+        const clean = (text || '000000').replace(/[^\x20-\x7E]/g, '') || '000000';
+        const codes = [104]; // Start Code B
+        let checksum = 104;
+        for (let i = 0; i < clean.length; i++) {
+          const val = clean.charCodeAt(i) - 32;
+          codes.push(val);
+          checksum += val * (i + 1);
+        }
+        codes.push(checksum % 103);
+        codes.push(106); // Stop
+
+        let bits = '';
+        for (const c of codes) {
+          const pat = CODE128_PATTERNS[c] || CODE128_PATTERNS[0];
+          for (let j = 0; j < pat.length; j++) {
+            bits += (j % 2 === 0 ? '1' : '0').repeat(Number(pat[j]));
+          }
+        }
+        const quiet = 10;
+        const totalW = bits.length + quiet * 2;
+        let rects = '';
+        for (let i = 0; i < bits.length; i++) {
+          if (bits[i] === '1') {
+            rects += `<rect x="${i + quiet}" y="0" width="1" height="${heightPx}" fill="#000000"/>`;
+          }
+        }
+        svgEl.setAttribute('viewBox', `0 0 ${totalW} ${heightPx}`);
+        svgEl.setAttribute('width', '100%');
+        svgEl.setAttribute('height', String(heightPx));
+        svgEl.innerHTML = `<rect width="${totalW}" height="${heightPx}" fill="#ffffff"/>${rects}`;
+      }
+
+      function renderBarcode(svgEl, value, heightPx) {
+        const safeVal = (value || '').trim() || '10000000000000';
+        if (typeof window.JsBarcode === 'function') {
+          try {
+            window.JsBarcode(svgEl, safeVal, {
+              format: state.barcodeFormat,
+              lineColor: '#000000',
+              background: '#ffffff',
+              width: 2,
+              height: heightPx,
+              displayValue: false,
+              margin: 4
+            });
+            return;
+          } catch (_) {
+            // Fallback to CODE128 if invalid characters for CODE39
+            try {
+              window.JsBarcode(svgEl, safeVal, {
+                format: 'CODE128',
+                lineColor: '#000000',
+                background: '#ffffff',
+                width: 2,
+                height: heightPx,
+                displayValue: false,
+                margin: 4
+              });
+              return;
+            } catch (__) {}
+          }
+        }
+        renderFallbackBarcode(svgEl, safeVal, heightPx);
+      }
+
+      // ============================================================
+      // 4. RENDER LABEL & UI SYNC
+      // ============================================================
+      function updatePresetHighlights() {
+        const { wMm, hMm } = getMmDimensions();
+        el.presetBtns.forEach(btn => {
+          const bw = Number(btn.dataset.w);
+          const bh = Number(btn.dataset.h);
+          const active = Math.abs(wMm - bw) < 0.5 && Math.abs(hMm - bh) < 0.5;
+          btn.className = active
+            ? 'preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-[#E5195F] bg-pink-50 text-[#E5195F] transition cursor-pointer'
+            : 'preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+        });
+      }
+
+      function renderAll() {
+        const { wMm, hMm } = getMmDimensions();
+
+        // Update dynamic @page CSS for exact custom printing
+        el.dynamicPrintStyle.textContent = `@page { size: ${wMm}mm ${hMm}mm; margin: 0; }`;
+
+        // Update preview label dimensions
+        el.printableLabel.style.width = `${wMm}mm`;
+        el.printableLabel.style.height = `${hMm}mm`;
+        el.printableLabel.classList.toggle('mode-thermal', state.colorMode === 'thermal');
+
+        // Adaptive typography scale for compact custom sizes
+        const compact = hMm < 105 || wMm < 80;
+        el.lblRecipientName.style.fontSize = compact ? '12px' : '14px';
+        el.lblRecipientAddress.style.fontSize = compact ? '10px' : '11.5px';
+        el.lblRecipientCity.style.fontSize = compact ? '10px' : '11.5px';
+        el.lblResiText.style.fontSize = compact ? '12px' : '14px';
+
+        // Dimension caption
+        el.previewDimText.textContent = `Ukuran cetak: ${wMm.toFixed(0)} mm × ${hMm.toFixed(0)} mm (${(wMm / 10).toFixed(1)} × ${(hMm / 10).toFixed(1)} cm)`;
+
+        // Zoom transform
+        el.previewZoomContainer.style.transform = `scale(${state.zoom / 100})`;
+        el.zoomLabel.textContent = `${state.zoom}%`;
+
+        // Label text content
+        const resiDisplay = state.resi.trim() || 'BELUM ADA RESI';
+        el.lblResiText.textContent = resiDisplay;
+        el.lblService.textContent = state.service;
+
+        const now = new Date();
+        el.lblDate.textContent = now.toLocaleDateString('id-ID', {
+          day: '2-digit', month: 'short', year: 'numeric'
+        });
+
+        el.lblRecipientName.textContent = state.recipientName.trim() || '-';
+        el.lblRecipientPhone.textContent = state.recipientPhone.trim() || '-';
+        el.lblRecipientAddress.textContent = state.recipientAddress.trim() || 'Alamat belum diisi';
+        el.lblRecipientCity.textContent = state.recipientCity.trim() || '';
+        el.lblZipBadge.textContent = state.recipientZip.trim() || '-----';
+
+        const senderParts = [state.senderName.trim(), state.senderPhone.trim() ? `(${state.senderPhone.trim()})` : ''].filter(Boolean);
+        el.lblSenderInfo.textContent = senderParts.join(' ') || '-';
+
+        const weightNum = Number(state.weight) || 0;
+        el.lblWeight.textContent = weightNum >= 1000
+          ? `${(weightNum / 1000).toFixed(2).replace(/\.00$/, '')} kg`
+          : `${weightNum} gr`;
+
+        if (state.codType === 'COD') {
+          el.codAmountRow.classList.remove('hidden');
+          el.lblCodBadge.textContent = `COD: ${formatRupiah(state.codAmount)}`;
+          el.lblCodBadge.className = 'label-cod-badge px-2 py-0.5 rounded text-[10px] font-extrabold bg-[#E5195F] text-white';
+        } else {
+          el.codAmountRow.classList.add('hidden');
+          el.lblCodBadge.textContent = 'NON-COD';
+          el.lblCodBadge.className = 'label-cod-badge px-2 py-0.5 rounded text-[10px] font-extrabold bg-slate-200 text-slate-900';
+        }
+
+        el.lblNotes.textContent = state.notes.trim() ? `Catatan: ${state.notes.trim()}` : 'Catatan: -';
+
+        // Render both mini barcode and printable label barcode
+        renderBarcode(el.miniBarcodeSvg, state.resi, 46);
+        renderBarcode(el.labelBarcodeSvg, state.resi, compact ? 38 : 54);
+
+        updatePresetHighlights();
+      }
+
+      // ============================================================
+      // 5. CAMERA BARCODE SCANNER
+      // ============================================================
+      function setScannerUI(active, statusText, feedbackText = '') {
+        state.scannerActive = active;
+        el.btnStartScan.classList.toggle('hidden', active);
+        el.btnStopScan.classList.toggle('hidden', !active);
+        el.cameraPlaceholder.classList.toggle('hidden', active);
+        el.cameraOverlay.classList.toggle('hidden', !active);
+
+        el.scannerStatusPill.textContent = statusText;
+        el.scannerStatusPill.className = active
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600';
+
+        if (feedbackText) {
+          el.scannerFeedback.textContent = feedbackText;
+          el.scannerFeedback.classList.remove('hidden');
+        } else {
+          el.scannerFeedback.classList.add('hidden');
+        }
+      }
+
+      function onScanSuccess(decodedText) {
+        const cleaned = String(decodedText || '').trim();
+        if (!cleaned) return;
+        state.resi = cleaned;
+        el.inputResi.value = cleaned;
+        playBeep();
+        renderAll();
+        showToast(`Resi terbaca: ${cleaned}`, 'success');
+        stopCameraScanner();
+      }
+
+      async function startCameraScanner() {
+        if (state.scannerActive) return;
+        if (typeof window.Html5Qrcode === 'undefined') {
+          setScannerUI(false, 'Offline', 'Library scanner kamera belum termuat. Gunakan tombol Foto atau ketik manual.');
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setScannerUI(false, 'Tidak Didukung', 'Browser tidak mendukung akses kamera langsung. Gunakan tombol Foto atau Tes.');
+          return;
+        }
+
+        try {
+          await stopBtCameraScanner();
+          setScannerUI(true, 'Membuka...', '');
+          html5QrInstance = new window.Html5Qrcode('camera-reader');
+          await html5QrInstance.start(
+            { facingMode: 'environment' },
+            {
+              fps: 10,
+              qrbox: { width: 220, height: 90 },
+              aspectRatio: 1.6
+            },
+            (decodedText) => onScanSuccess(decodedText),
+            () => {}
+          );
+          setScannerUI(true, 'Aktif', '');
+        } catch (err) {
+          html5QrInstance = null;
+          setScannerUI(
+            false,
+            'Izin Ditolak',
+            'Kamera tidak dapat diakses (izin ditolak atau tidak ada kamera). Anda tetap bisa scan via tombol Foto atau Tes.'
+          );
+        }
+      }
+
+      async function stopCameraScanner() {
+        if (html5QrInstance) {
+          try {
+            await html5QrInstance.stop();
+            await html5QrInstance.clear();
+          } catch (_) {}
+          html5QrInstance = null;
+        }
+        setScannerUI(false, 'Siap', '');
+      }
+
+      async function scanFromImageFile(file) {
+        if (!file) return;
+        if (typeof window.Html5Qrcode === 'undefined') {
+          showToast('Decoder gambar belum siap.', 'error');
+          return;
+        }
+        try {
+          await stopCameraScanner();
+          const tempScanner = new window.Html5Qrcode('camera-reader');
+          const result = await tempScanner.scanFile(file, false);
+          tempScanner.clear();
+          onScanSuccess(result);
+        } catch (_) {
+          showToast('Barcode tidak terdeteksi pada gambar tersebut.', 'error');
+        }
+      }
+
+      function generateRandomResi() {
+        let digits = '1000';
+        for (let i = 0; i < 10; i++) {
+          digits += Math.floor(Math.random() * 10);
+        }
+        return digits;
+      }
+
+      // ============================================================
+      // 5B. PENGHUBUNG PRINTER BLUETOOTH (MANUAL & SCAN KAMERA)
+      // ============================================================
+      const BT_PROFILE_KEY = 'anteraja_bt_printer_v1';
+      const BT_PRINTER_SERVICES = [
+        '000018f0-0000-1000-8000-00805f9b34fb',
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+        '0000ff00-0000-1000-8000-00805f9b34fb',
+        '0000ae30-0000-1000-8000-00805f9b34fb',
+        '0000fee7-0000-1000-8000-00805f9b34fb'
+      ];
+
+      function setBtFeedback(msg, isError = false) {
+        if (!msg) {
+          el.btFeedback.classList.add('hidden');
+          return;
+        }
+        el.btFeedback.textContent = msg;
+        el.btFeedback.className = isError
+          ? 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200'
+          : 'text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-800 border border-blue-200';
+        el.btFeedback.classList.remove('hidden');
+      }
+
+      function updateBtStatusUI(connected, labelText) {
+        state.btConnected = connected;
+        el.btStatusLabel.textContent = labelText;
+        el.headerBtText.textContent = connected ? `BT: ${state.btDeviceName || 'Aktif'}` : 'BT Terputus';
+        el.btnBtDisconnect.classList.toggle('hidden', !connected);
+        if (connected) {
+          el.btStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          el.btStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        } else {
+          el.btStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200';
+          el.btStatusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        }
+      }
+
+      function saveBtProfile() {
+        try {
+          localStorage.setItem(BT_PROFILE_KEY, JSON.stringify({
+            name: state.btDeviceName,
+            mac: state.btMac,
+            protocol: state.btProtocol
+          }));
+        } catch (_) {}
+      }
+
+      function loadBtProfile() {
+        try {
+          const raw = localStorage.getItem(BT_PROFILE_KEY);
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          if (p.name) { state.btDeviceName = p.name; el.inputBtName.value = p.name; }
+          if (p.mac) { state.btMac = p.mac; el.inputBtMac.value = p.mac; }
+          if (p.protocol) { state.btProtocol = p.protocol; el.selectBtProtocol.value = p.protocol; }
+        } catch (_) {}
+      }
+
+      function parseScannedPrinterCode(rawText) {
+        const text = String(rawText || '').trim();
+        const macMatch = text.match(/([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}/);
+        const mac = macMatch ? macMatch[0].toUpperCase().replace(/-/g, ':') : '';
+        let name = text;
+        if (mac) {
+          name = text.replace(macMatch[0], '').replace(/^(BT|BLE|PRINTER|MAC|NAME)[:;\s|,-]+/i, '').replace(/[:;\s|,-]+$/, '').trim();
+        } else {
+          name = text.replace(/^(BT|BLE|PRINTER|NAME)[:;\s]+/i, '').trim();
+        }
+        return { name: name || (mac ? 'BT-Printer' : ''), mac };
+      }
+
+      async function connectBluetoothDevice(useNameFilter = false) {
+        const manualName = el.inputBtName.value.trim();
+        const manualMac = el.inputBtMac.value.trim();
+        state.btDeviceName = manualName;
+        state.btMac = manualMac;
+        saveBtProfile();
+
+        if (!navigator.bluetooth) {
+          updateBtStatusUI(false, manualName ? `Profil: ${manualName}` : 'Web BT Tidak Didukung');
+          setBtFeedback(
+            'Browser ini tidak mendukung Web Bluetooth secara langsung (gunakan Chrome/Edge di Android/PC via HTTPS). Profil printer manual sudah disimpan; Anda juga bisa unduh PNG untuk cetak lewat aplikasi printer Bluetooth.',
+            true
+          );
+          showToast('Web Bluetooth tidak didukung browser ini.', 'error');
+          return;
+        }
+
+        try {
+          updateBtStatusUI(false, 'Menghubungkan...');
+          setBtFeedback('Membuka daftar perangkat Bluetooth...', false);
+
+          const requestOpts = (useNameFilter && manualName)
+            ? { filters: [{ namePrefix: manualName }], optionalServices: BT_PRINTER_SERVICES }
+            : { acceptAllDevices: true, optionalServices: BT_PRINTER_SERVICES };
+
+          btDevice = await navigator.bluetooth.requestDevice(requestOpts);
+          const devName = btDevice.name || manualName || 'Printer Bluetooth';
+          state.btDeviceName = devName;
+          el.inputBtName.value = devName;
+          saveBtProfile();
+
+          btDevice.addEventListener('gattserverdisconnected', () => {
+            btCharacteristic = null;
+            updateBtStatusUI(false, 'Terputus');
+            showToast('Koneksi printer Bluetooth terputus.', 'info');
+          });
+
+          const server = await btDevice.gatt.connect();
+          btCharacteristic = null;
+
+          // Cari GATT characteristic yang dapat ditulis (write / writeWithoutResponse)
+          const services = await server.getPrimaryServices();
+          for (const svc of services) {
+            const chars = await svc.getCharacteristics();
+            for (const ch of chars) {
+              if (ch.properties.write || ch.properties.writeWithoutResponse) {
+                btCharacteristic = ch;
+                break;
+              }
+            }
+            if (btCharacteristic) break;
+          }
+
+          if (!btCharacteristic) {
+            throw new Error('Characteristic cetak tidak ditemukan pada perangkat ini.');
+          }
+
+          updateBtStatusUI(true, `Terhubung: ${devName}`);
+          setBtFeedback(`Siap mencetak ke ${devName} (${state.btProtocol}).`, false);
+          playBeep();
+          showToast(`Terhubung ke ${devName}`, 'success');
+        } catch (err) {
+          btCharacteristic = null;
+          const msg = (err && err.name === 'NotFoundError')
+            ? 'Pemilihan perangkat Bluetooth dibatalkan.'
+            : `Gagal menghubungkan: ${(err && err.message) || 'Periksa Bluetooth & izin browser.'}`;
+          updateBtStatusUI(false, 'Belum Terhubung');
+          setBtFeedback(msg, true);
+        }
+      }
+
+      function disconnectBluetoothDevice() {
+        if (btDevice && btDevice.gatt && btDevice.gatt.connected) {
+          try { btDevice.gatt.disconnect(); } catch (_) {}
+        }
+        btDevice = null;
+        btCharacteristic = null;
+        updateBtStatusUI(false, 'Belum Terhubung');
+        setBtFeedback('Koneksi printer Bluetooth diputus.', false);
+        showToast('Printer Bluetooth diputus.', 'info');
+      }
+
+      function buildThermalPayload(isTest = false) {
+        const encoder = new TextEncoder();
+        const { wMm, hMm } = getMmDimensions();
+        const clean = (t) => String(t || '').replace(/["\r\n]+/g, ' ').trim();
+
+        if (state.btProtocol === 'TSPL') {
+          const lines = isTest
+            ? [
+                `SIZE ${Math.round(wMm)} mm, ${Math.round(hMm)} mm`,
+                'GAP 2 mm, 0 mm',
+                'DIRECTION 1',
+                'CLS',
+                'TEXT 24,24,"3",0,1,1,"ANTERAJA METG"',
+                'TEXT 24,64,"2",0,1,1,"TES KONEKSI PRINTER BLUETOOTH OK"',
+                `BARCODE 24,104,"128",64,1,0,2,2,"${clean(state.resi || '10008492710492')}"`,
+                'PRINT 1,1',
+                ''
+              ]
+            : [
+                `SIZE ${Math.round(wMm)} mm, ${Math.round(hMm)} mm`,
+                'GAP 2 mm, 0 mm',
+                'DIRECTION 1',
+                'CLS',
+                `TEXT 20,20,"3",0,1,1,"ANTERAJA METG - ${clean(state.service)}"`,
+                `BARCODE 20,64,"128",72,1,0,2,2,"${clean(state.resi || '0000000000')}"`,
+                `TEXT 20,175,"2",0,1,1,"PENERIMA: ${clean(state.recipientName)}"`,
+                `TEXT 20,205,"2",0,1,1,"HP: ${clean(state.recipientPhone)}"`,
+                `TEXT 20,235,"2",0,1,1,"${clean(state.recipientAddress).slice(0, 44)}"`,
+                `TEXT 20,262,"2",0,1,1,"${clean(state.recipientAddress).slice(44, 88)}"`,
+                `TEXT 20,292,"2",0,1,1,"${clean(state.recipientCity)} ${clean(state.recipientZip)}"`,
+                `TEXT 20,330,"2",0,1,1,"PENGIRIM: ${clean(state.senderName)} (${clean(state.senderPhone)})"`,
+                `TEXT 20,360,"2",0,1,1,"BERAT: ${el.lblWeight.textContent} | ${el.lblCodBadge.textContent}"`,
+                `TEXT 20,390,"1",0,1,1,"CATATAN: ${clean(state.notes).slice(0, 48)}"`,
+                'PRINT 1,1',
+                ''
+              ];
+          return encoder.encode(lines.join('\r\n'));
+        }
+
+        // ESC/POS payload
+        const esc = [0x1B, 0x40]; // Initialize
+        const textLines = isTest
+          ? [
+              '================================',
+              '         ANTERAJA METG          ',
+              '   TES PRINTER BLUETOOTH OK     ',
+              `Resi: ${clean(state.resi || '10008492710492')}`,
+              '================================',
+              '\n\n'
+            ]
+          : [
+              '================================',
+              `ANTERAJA METG [${clean(state.service)}]`,
+              '--------------------------------',
+              `RESI : ${clean(state.resi)}`,
+              '--------------------------------',
+              `PENERIMA: ${clean(state.recipientName)}`,
+              `HP      : ${clean(state.recipientPhone)}`,
+              `ALAMAT  : ${clean(state.recipientAddress)}`,
+              `KOTA    : ${clean(state.recipientCity)} ${clean(state.recipientZip)}`,
+              '--------------------------------',
+              `PENGIRIM: ${clean(state.senderName)} (${clean(state.senderPhone)})`,
+              `BERAT   : ${el.lblWeight.textContent}`,
+              `BAYAR   : ${el.lblCodBadge.textContent}`,
+              `CATATAN : ${clean(state.notes)}`,
+              '================================',
+              '\n\n\n'
+            ];
+        const bodyBytes = encoder.encode(textLines.join('\n'));
+        const out = new Uint8Array(esc.length + bodyBytes.length);
+        out.set(esc, 0);
+        out.set(bodyBytes, esc.length);
+        return out;
+      }
+
+      async function sendToBluetoothPrinter(isTest = false) {
+        if (!btCharacteristic) {
+          setBtFeedback('Printer Bluetooth belum terhubung. Klik Hubungkan Manual atau Scan Printer terlebih dahulu.', true);
+          showToast('Hubungkan printer Bluetooth dulu.', 'error');
+          return;
+        }
+        try {
+          const payload = buildThermalPayload(isTest);
+          const chunkSize = 80;
+          for (let i = 0; i < payload.length; i += chunkSize) {
+            const chunk = payload.slice(i, i + chunkSize);
+            if (btCharacteristic.properties.writeWithoutResponse) {
+              await btCharacteristic.writeValueWithoutResponse(chunk);
+            } else {
+              await btCharacteristic.writeValue(chunk);
+            }
+          }
+          if (!isTest) saveCurrentToHistory();
+          showToast(isTest ? 'Tes cetak dikirim ke printer Bluetooth!' : 'Resi dikirim ke printer Bluetooth!', 'success');
+        } catch (err) {
+          setBtFeedback(`Gagal mengirim data cetak: ${(err && err.message) || 'Coba hubungkan ulang.'}`, true);
+          showToast('Gagal mencetak via Bluetooth.', 'error');
+        }
+      }
+
+      // Camera scanner khusus untuk QR/Barcode Printer Bluetooth
+      function setBtScannerUI(active, pillText) {
+        state.btScannerActive = active;
+        el.btnBtScanStart.classList.toggle('hidden', active);
+        el.btnBtScanStop.classList.toggle('hidden', !active);
+        el.btCameraPlaceholder.classList.toggle('hidden', active);
+        el.btCameraOverlay.classList.toggle('hidden', !active);
+        el.btScanPill.textContent = pillText;
+        el.btScanPill.className = active
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-600';
+      }
+
+      async function onBtPrinterScanned(decodedText) {
+        const parsed = parseScannedPrinterCode(decodedText);
+        if (parsed.name) {
+          state.btDeviceName = parsed.name;
+          el.inputBtName.value = parsed.name;
+        }
+        if (parsed.mac) {
+          state.btMac = parsed.mac;
+          el.inputBtMac.value = parsed.mac;
+        }
+        saveBtProfile();
+        playBeep();
+        await stopBtCameraScanner();
+        const label = [parsed.name, parsed.mac].filter(Boolean).join(' • ') || decodedText;
+        setBtFeedback(`Printer terdeteksi dari kamera: ${label}. Klik Hubungkan Manual atau pilih perangkat di dialog Bluetooth.`, false);
+        showToast(`Printer terbaca: ${label}`, 'success');
+        if (navigator.bluetooth) {
+          await connectBluetoothDevice(Boolean(parsed.name));
+        }
+      }
+
+      async function startBtCameraScanner() {
+        if (state.btScannerActive) return;
+        if (typeof window.Html5Qrcode === 'undefined') {
+          setBtFeedback('Library scanner kamera belum termuat. Gunakan koneksi manual atau tombol Foto.', true);
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setBtFeedback('Browser tidak mendukung akses kamera langsung. Gunakan koneksi manual atau tombol Foto.', true);
+          return;
+        }
+        try {
+          await stopCameraScanner();
+          setBtScannerUI(true, 'Membuka...');
+          btQrInstance = new window.Html5Qrcode('bt-camera-reader');
+          await btQrInstance.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 200, height: 90 }, aspectRatio: 1.6 },
+            (decodedText) => onBtPrinterScanned(decodedText),
+            () => {}
+          );
+          setBtScannerUI(true, 'Aktif');
+        } catch (_) {
+          btQrInstance = null;
+          setBtScannerUI(false, 'Izin Ditolak');
+          setBtFeedback('Kamera tidak dapat diakses. Gunakan input manual, tombol Foto, atau tombol Tes.', true);
+        }
+      }
+
+      async function stopBtCameraScanner() {
+        if (btQrInstance) {
+          try {
+            await btQrInstance.stop();
+            await btQrInstance.clear();
+          } catch (_) {}
+          btQrInstance = null;
+        }
+        setBtScannerUI(false, 'Siap');
+      }
+
+      async function scanBtPrinterFromFile(file) {
+        if (!file || typeof window.Html5Qrcode === 'undefined') return;
+        try {
+          await stopBtCameraScanner();
+          const tmp = new window.Html5Qrcode('bt-camera-reader');
+          const result = await tmp.scanFile(file, false);
+          tmp.clear();
+          await onBtPrinterScanned(result);
+        } catch (_) {
+          showToast('QR/Barcode printer tidak terbaca pada foto tersebut.', 'error');
+        }
+      }
+
+      // ============================================================
+      // 6. DOWNLOAD PNG (HIGH-DPI CANVAS RENDERER)
+      // ============================================================
+      function downloadLabelPng() {
+        const { wMm, hMm } = getMmDimensions();
+        const pxPerMm = 6; // ~152 DPI crisp thermal output
+        const W = Math.round(wMm * pxPerMm);
+        const H = Math.round(hMm * pxPerMm);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext('2d');
+
+        // Background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        // Outer border
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, W - 4, H - 4);
+
+        // Header bar
+        const headerH = Math.round(H * 0.105);
+        if (state.colorMode === 'thermal') {
+          ctx.fillStyle = '#000000';
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, W, 0);
+          grad.addColorStop(0, '#5B2182');
+          grad.addColorStop(1, '#E5195F');
+          ctx.fillStyle = grad;
+        }
+        ctx.fillRect(4, 4, W - 8, headerH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `800 ${Math.round(headerH * 0.40)}px Inter, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ANTERAJA METG', 22, 4 + headerH / 2);
+
+        // Service badge
+        const badgeText = state.service;
+        ctx.font = `800 ${Math.round(headerH * 0.28)}px Inter, sans-serif`;
+        const bw = ctx.measureText(badgeText).width + 24;
+        const bh = Math.round(headerH * 0.52);
+        const bx = W - bw - 20;
+        const by = 4 + (headerH - bh) / 2;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = state.colorMode === 'thermal' ? '#000000' : '#5B2182';
+        ctx.fillText(badgeText, bx + 12, by + bh / 2);
+
+        // Draw Barcode SVG onto canvas
+        const svgData = new XMLSerializer().serializeToString(el.labelBarcodeSvg);
+        const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(svgBlob);
+        const img = new Image();
+
+        img.onload = () => {
+          const bcTop = headerH + 20;
+          const bcH = Math.round(H * 0.16);
+          const bcW = Math.min(W - 44, Math.round(W * 0.88));
+          ctx.drawImage(img, (W - bcW) / 2, bcTop, bcW, bcH);
+          URL.revokeObjectURL(url);
+
+          // Resi number
+          const resiY = bcTop + bcH + 22;
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `800 ${Math.round(W * 0.042)}px monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(state.resi.trim() || '-', W / 2, resiY);
+          ctx.textAlign = 'left';
+
+          // Divider
+          const divY = resiY + 20;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(4, divY);
+          ctx.lineTo(W - 4, divY);
+          ctx.stroke();
+
+          // Recipient section
+          let y = divY + 28;
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `800 ${Math.round(W * 0.032)}px Inter, sans-serif`;
+          ctx.fillText('PENERIMA', 22, y);
+          ctx.textAlign = 'right';
+          ctx.font = `800 ${Math.round(W * 0.038)}px monospace`;
+          ctx.fillText(state.recipientZip.trim() || '', W - 22, y);
+          ctx.textAlign = 'left';
+
+          y += 30;
+          ctx.font = `800 ${Math.round(W * 0.044)}px Inter, sans-serif`;
+          ctx.fillText(state.recipientName.trim() || '-', 22, y);
+
+          y += 26;
+          ctx.font = `700 ${Math.round(W * 0.034)}px monospace`;
+          ctx.fillText(state.recipientPhone.trim() || '-', 22, y);
+
+          // Wrap address text
+          y += 28;
+          ctx.font = `500 ${Math.round(W * 0.034)}px Inter, sans-serif`;
+          const words = (state.recipientAddress.trim() || '').split(/\s+/);
+          let line = '';
+          const maxLineW = W - 44;
+          for (const word of words) {
+            const test = line ? `${line} ${word}` : word;
+            if (ctx.measureText(test).width > maxLineW && line) {
+              ctx.fillText(line, 22, y);
+              line = word;
+              y += Math.round(W * 0.044);
+            } else {
+              line = test;
+            }
+          }
+          if (line) {
+            ctx.fillText(line, 22, y);
+            y += Math.round(W * 0.048);
+          }
+
+          ctx.font = `700 ${Math.round(W * 0.034)}px Inter, sans-serif`;
+          ctx.fillText(state.recipientCity.trim() || '', 22, y);
+
+          // Footer area
+          const footH = Math.round(H * 0.14);
+          const footY = H - footH - 4;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(4, footY);
+          ctx.lineTo(W - 4, footY);
+          ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.fillRect(6, footY + 2, W - 12, footH - 4);
+
+          // Sender above footer
+          ctx.fillStyle = '#334155';
+          ctx.font = `700 ${Math.round(W * 0.028)}px Inter, sans-serif`;
+          ctx.fillText(`Pengirim: ${state.senderName.trim()} (${state.senderPhone.trim()})`, 22, footY - 18);
+
+          // Weight & COD
+          ctx.fillStyle = '#0f172a';
+          ctx.font = `700 ${Math.round(W * 0.032)}px Inter, sans-serif`;
+          ctx.fillText(`Berat: ${el.lblWeight.textContent}`, 22, footY + Math.round(footH * 0.34));
+
+          ctx.textAlign = 'right';
+          ctx.font = `800 ${Math.round(W * 0.032)}px Inter, sans-serif`;
+          ctx.fillText(el.lblCodBadge.textContent, W - 22, footY + Math.round(footH * 0.34));
+          ctx.textAlign = 'left';
+
+          ctx.fillStyle = '#475569';
+          ctx.font = `500 ${Math.round(W * 0.028)}px Inter, sans-serif`;
+          ctx.fillText(el.lblNotes.textContent.slice(0, 56), 22, footY + Math.round(footH * 0.72));
+
+          const link = document.createElement('a');
+          link.download = `resi-anteraja-${state.resi.trim() || 'label'}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          showToast('Gambar PNG label berhasil diunduh.', 'success');
+        };
+        img.src = url;
+      }
+
+      // ============================================================
+      // 7. HISTORY MANAGEMENT (SAFE LOCALSTORAGE)
+      // ============================================================
+      function loadHistory() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) state.history = JSON.parse(raw) || [];
+        } catch (_) {
+          state.history = [];
+        }
+        renderHistory();
+      }
+
+      function persistHistory() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history.slice(0, 20)));
+        } catch (_) {}
+      }
+
+      function saveCurrentToHistory() {
+        const entry = {
+          id: Date.now().toString(),
+          savedAt: new Date().toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }),
+          resi: state.resi,
+          recipientName: state.recipientName,
+          recipientPhone: state.recipientPhone,
+          recipientAddress: state.recipientAddress,
+          recipientCity: state.recipientCity,
+          recipientZip: state.recipientZip,
+          senderName: state.senderName,
+          senderPhone: state.senderPhone,
+          service: state.service,
+          weight: state.weight,
+          codType: state.codType,
+          codAmount: state.codAmount,
+          notes: state.notes,
+          width: state.width,
+          height: state.height,
+          unit: state.unit
+        };
+        state.history = [entry, ...state.history.filter(h => h.resi !== entry.resi)].slice(0, 20);
+        persistHistory();
+        renderHistory();
+        showToast(`Resi ${entry.resi} disimpan ke riwayat.`, 'success');
+      }
+
+      function renderHistory() {
+        el.historyBadge.textContent = String(state.history.length);
+        if (!state.history.length) {
+          el.historyList.innerHTML = `
+            <div class="text-center py-12 text-slate-400">
+              <p class="text-sm font-semibold text-slate-500">Belum ada riwayat resi</p>
+              <p class="text-xs mt-1">Klik tombol Simpan atau Cetak untuk menyimpan label.</p>
+            </div>`;
+          return;
+        }
+        el.historyList.innerHTML = state.history.map(item => `
+          <div class="p-3 rounded-xl border border-slate-200 hover:border-[#E5195F] bg-slate-50/70 hover:bg-pink-50/30 transition cursor-pointer history-item" data-id="${item.id}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono-code text-xs font-extrabold text-slate-900">${item.resi}</span>
+              <span class="text-[10px] font-semibold text-slate-500">${item.savedAt}</span>
+            </div>
+            <p class="text-xs font-bold text-slate-700 mt-1 truncate">${item.recipientName} — ${item.recipientCity}</p>
+            <div class="flex items-center gap-2 mt-1 text-[10px] text-slate-500">
+              <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-semibold">${item.service}</span>
+              <span>${item.width}×${item.height} ${item.unit}</span>
+            </div>
+          </div>
+        `).join('');
+
+        el.historyList.querySelectorAll('.history-item').forEach(node => {
+          node.addEventListener('click', () => {
+            const found = state.history.find(h => h.id === node.dataset.id);
+            if (!found) return;
+            Object.assign(state, {
+              resi: found.resi,
+              recipientName: found.recipientName,
+              recipientPhone: found.recipientPhone,
+              recipientAddress: found.recipientAddress,
+              recipientCity: found.recipientCity,
+              recipientZip: found.recipientZip,
+              senderName: found.senderName,
+              senderPhone: found.senderPhone,
+              service: found.service,
+              weight: found.weight,
+              codType: found.codType,
+              codAmount: found.codAmount,
+              notes: found.notes,
+              width: found.width,
+              height: found.height,
+              unit: found.unit
+            });
+            syncInputsFromState();
+            renderAll();
+            el.historyModal.classList.add('hidden');
+            showToast(`Memuat resi ${found.resi}`, 'info');
+          });
+        });
+      }
+
+      function syncInputsFromState() {
+        el.inputWidth.value = state.width;
+        el.inputHeight.value = state.height;
+        el.selectUnit.value = state.unit;
+        el.selectColorMode.value = state.colorMode;
+        el.inputResi.value = state.resi;
+        el.inputRecipientName.value = state.recipientName;
+        el.inputRecipientPhone.value = state.recipientPhone;
+        el.inputRecipientAddress.value = state.recipientAddress;
+        el.inputRecipientCity.value = state.recipientCity;
+        el.inputRecipientZip.value = state.recipientZip;
+        el.inputSenderName.value = state.senderName;
+        el.inputSenderPhone.value = state.senderPhone;
+        el.selectService.value = state.service;
+        el.inputWeight.value = state.weight;
+        el.selectCod.value = state.codType;
+        el.inputCodAmount.value = state.codAmount;
+        el.inputNotes.value = state.notes;
+      }
+
+      // ============================================================
+      // 8. EVENT LISTENERS
+      // ============================================================
+      el.presetBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const wMm = Number(btn.dataset.w);
+          const hMm = Number(btn.dataset.h);
+          state.width = state.unit === 'cm' ? +(wMm / 10).toFixed(1) : wMm;
+          state.height = state.unit === 'cm' ? +(hMm / 10).toFixed(1) : hMm;
+          el.inputWidth.value = state.width;
+          el.inputHeight.value = state.height;
+          renderAll();
+        });
+      });
+
+      el.inputWidth.addEventListener('input', (e) => {
+        state.width = e.target.value;
+        renderAll();
+      });
+
+      el.inputHeight.addEventListener('input', (e) => {
+        state.height = e.target.value;
+        renderAll();
+      });
+
+      el.selectUnit.addEventListener('change', (e) => {
+        const newUnit = e.target.value;
+        if (newUnit !== state.unit) {
+          const curW = parseFloat(state.width) || 100;
+          const curH = parseFloat(state.height) || 150;
+          if (newUnit === 'cm') {
+            state.width = +(curW / 10).toFixed(1);
+            state.height = +(curH / 10).toFixed(1);
+            el.inputWidth.min = '4'; el.inputWidth.max = '21'; el.inputWidth.step = '0.5';
+            el.inputHeight.min = '4'; el.inputHeight.max = '29.7'; el.inputHeight.step = '0.5';
+          } else {
+            state.width = Math.round(curW * 10);
+            state.height = Math.round(curH * 10);
+            el.inputWidth.min = '40'; el.inputWidth.max = '210'; el.inputWidth.step = '1';
+            el.inputHeight.min = '40'; el.inputHeight.max = '297'; el.inputHeight.step = '1';
+          }
+          state.unit = newUnit;
+          el.inputWidth.value = state.width;
+          el.inputHeight.value = state.height;
+          renderAll();
+        }
+      });
+
+      el.selectColorMode.addEventListener('change', (e) => {
+        state.colorMode = e.target.value;
+        renderAll();
+      });
+
+      el.btnSwapDim.addEventListener('click', () => {
+        const tmp = state.width;
+        state.width = state.height;
+        state.height = tmp;
+        el.inputWidth.value = state.width;
+        el.inputHeight.value = state.height;
+        renderAll();
+      });
+
+      el.inputResi.addEventListener('input', (e) => {
+        state.resi = e.target.value;
+        renderAll();
+      });
+
+      el.btnGenResi.addEventListener('click', () => {
+        state.resi = generateRandomResi();
+        el.inputResi.value = state.resi;
+        renderAll();
+        showToast('Nomor resi contoh dibuat.', 'info');
+      });
+
+      el.btnClearResi.addEventListener('click', () => {
+        state.resi = '';
+        el.inputResi.value = '';
+        el.inputResi.focus();
+        renderAll();
+      });
+
+      el.selectBarcodeFormat.addEventListener('change', (e) => {
+        state.barcodeFormat = e.target.value;
+        renderAll();
+      });
+
+      // Scanner controls
+      el.btnStartScan.addEventListener('click', startCameraScanner);
+      el.btnStopScan.addEventListener('click', stopCameraScanner);
+      el.inputScanFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) scanFromImageFile(file);
+        e.target.value = '';
+      });
+      el.btnSimScan.addEventListener('click', () => {
+        const simCode = generateRandomResi();
+        onScanSuccess(simCode);
+      });
+
+      // Manual address & package inputs
+      const fieldBindings = [
+        [el.inputRecipientName, 'recipientName'],
+        [el.inputRecipientPhone, 'recipientPhone'],
+        [el.inputRecipientAddress, 'recipientAddress'],
+        [el.inputRecipientCity, 'recipientCity'],
+        [el.inputRecipientZip, 'recipientZip'],
+        [el.inputSenderName, 'senderName'],
+        [el.inputSenderPhone, 'senderPhone'],
+        [el.selectService, 'service'],
+        [el.inputWeight, 'weight'],
+        [el.selectCod, 'codType'],
+        [el.inputCodAmount, 'codAmount'],
+        [el.inputNotes, 'notes']
+      ];
+      fieldBindings.forEach(([inputEl, key]) => {
+        const evt = inputEl.tagName === 'SELECT' ? 'change' : 'input';
+        inputEl.addEventListener(evt, (e) => {
+          state[key] = e.target.value;
+          renderAll();
+        });
+      });
+
+      el.btnResetForm.addEventListener('click', () => {
+        Object.assign(state, {
+          resi: '10008492710492',
+          recipientName: 'Budi Santoso',
+          recipientPhone: '0812-3456-7890',
+          recipientAddress: 'Jl. Merdeka Barat No. 45, RT 03/RW 05, Kel. Gambir, Kec. Gambir (Dekat Taman Kota)',
+          recipientCity: 'Jakarta Pusat, DKI Jakarta',
+          recipientZip: '10110',
+          senderName: 'Nusantara Tech Store',
+          senderPhone: '0857-9988-1122',
+          service: 'REGULER',
+          weight: '500',
+          codType: 'NON-COD',
+          codAmount: '150000',
+          notes: 'Aksesoris Elektronik (Jangan Dibanting)'
+        });
+        syncInputsFromState();
+        renderAll();
+        showToast('Data contoh dikembalikan.', 'info');
+      });
+
+      // Zoom controls
+      el.btnZoomIn.addEventListener('click', () => {
+        state.zoom = Math.min(140, state.zoom + 10);
+        renderAll();
+      });
+      el.btnZoomOut.addEventListener('click', () => {
+        state.zoom = Math.max(50, state.zoom - 10);
+        renderAll();
+      });
+
+      // Bluetooth Printer controls (Manual & Camera Scan)
+      el.selectBtProtocol.addEventListener('change', (e) => {
+        state.btProtocol = e.target.value;
+        saveBtProfile();
+      });
+      el.inputBtName.addEventListener('input', (e) => {
+        state.btDeviceName = e.target.value;
+        saveBtProfile();
+      });
+      el.inputBtMac.addEventListener('input', (e) => {
+        state.btMac = e.target.value;
+        saveBtProfile();
+      });
+      el.btnBtConnectManual.addEventListener('click', () => connectBluetoothDevice(true));
+      el.btnBtBrowseAll.addEventListener('click', () => connectBluetoothDevice(false));
+      el.btnBtDisconnect.addEventListener('click', disconnectBluetoothDevice);
+      el.btnBtTestPrint.addEventListener('click', () => sendToBluetoothPrinter(true));
+      el.btnPrintBt.addEventListener('click', () => sendToBluetoothPrinter(false));
+
+      el.btnBtScanStart.addEventListener('click', startBtCameraScanner);
+      el.btnBtScanStop.addEventListener('click', stopBtCameraScanner);
+      el.inputBtScanFile.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) scanBtPrinterFromFile(file);
+        e.target.value = '';
+      });
+      el.btnBtScanSim.addEventListener('click', () => {
+        onBtPrinterScanned('BT:RPP02N-THERMAL|DC:0D:30:84:19:5F');
+      });
+
+      // Print, Save, Download
+      function triggerPrint() {
+        saveCurrentToHistory();
+        window.print();
+      }
+      el.btnPrintMain.addEventListener('click', triggerPrint);
+      el.btnHeaderPrint.addEventListener('click', triggerPrint);
+      el.btnSaveHistory.addEventListener('click', saveCurrentToHistory);
+      el.btnDownloadPng.addEventListener('click', downloadLabelPng);
+
+      // History modal
+      el.btnHistoryToggle.addEventListener('click', () => el.historyModal.classList.remove('hidden'));
+      el.btnCloseHistory.addEventListener('click', () => el.historyModal.classList.add('hidden'));
+      el.historyModal.addEventListener('click', (e) => {
+        if (e.target === el.historyModal) el.historyModal.classList.add('hidden');
+      });
+      el.btnClearHistory.addEventListener('click', () => {
+        state.history = [];
+        persistHistory();
+        renderHistory();
+        showToast('Riwayat dihapus.', 'info');
+      });
+
+      // ============================================================
+      // 9. INIT
+      // ============================================================
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+      loadBtProfile();
+      loadHistory();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
